@@ -5,6 +5,7 @@ import httpx
 
 from utils.httpx_client import get_httpx_client
 from utils.logging import get_logger
+from utils.totp import resolve_totp
 
 # Initialize logger
 logger = get_logger(__name__)
@@ -34,6 +35,7 @@ def authenticate_broker(mobile_number, totp, mpin):
         - access_token: Original API access token (kept for reference)
     """
     try:
+        totp = resolve_totp(totp)
         logger.info("Starting Kotak TOTP authentication flow")
 
         # Get UCC from BROKER_API_KEY and access_token from BROKER_API_SECRET

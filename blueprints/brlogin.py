@@ -32,6 +32,7 @@ from utils.config import (
     get_login_rate_limit_min,
 )
 from utils.logging import get_logger
+from utils.totp import resolve_totp
 
 # Initialize logger
 logger = get_logger(__name__)
@@ -266,7 +267,7 @@ def _broker_callback(broker, para=None):
         elif request.method == "POST":
             clientcode = request.form.get("userid") or request.form.get("clientid")
             broker_pin = request.form.get("pin")
-            totp_code = request.form.get("totp")
+            totp_code = resolve_totp(request.form.get("totp"))
 
             auth_token, error_message = auth_function(clientcode, broker_pin, totp_code)
             forward_url = "broker.html"
@@ -279,7 +280,7 @@ def _broker_callback(broker, para=None):
         elif request.method == "POST":
             clientcode = request.form.get("userid") or request.form.get("clientid")
             broker_pin = request.form.get("pin")
-            totp_code = request.form.get("totp")
+            totp_code = resolve_totp(request.form.get("totp"))
             # to store user_id in the DB
             user_id = clientcode
             auth_token, feed_token, error_message = auth_function(clientcode, broker_pin, totp_code)
@@ -306,7 +307,7 @@ def _broker_callback(broker, para=None):
 
             # Get password and TOTP from form
             password = request.form.get("password")
-            totp_code = request.form.get("totp")
+            totp_code = resolve_totp(request.form.get("totp"))
 
             if not password:
                 return jsonify({"status": "error", "message": "Password is required."}), 400
@@ -457,8 +458,12 @@ def _broker_callback(broker, para=None):
 
         elif request.method == "POST":
             password = request.form.get("password")
-            twofa = request.form.get("twofa")
             twofatype = request.form.get("twofatype")
+            twofa = (
+                resolve_totp(request.form.get("twofa"))
+                if twofatype == "totp"
+                else request.form.get("twofa")
+            )
 
             # Get auth token using individual token service
             auth_token, error_message = auth_function(
@@ -734,7 +739,7 @@ def _broker_callback(broker, para=None):
             from broker.indmoney.api.auth_api import authenticate_broker_totp
 
             mpin = request.form.get("mpin")
-            totp_code = request.form.get("totp")
+            totp_code = resolve_totp(request.form.get("totp"))
 
             if not mpin or not totp_code:
                 return jsonify(
@@ -775,7 +780,7 @@ def _broker_callback(broker, para=None):
             return redirect("/broker/sahi/totp")
 
         elif request.method == "POST":
-            auth_token, error_message = auth_function("sahi", totp=request.form.get("totp"))
+            auth_token, error_message = auth_function("sahi", totp=resolve_totp(request.form.get("totp")))
 
             if auth_token:
                 return _complete_login(auth_token, session["user"], broker)
@@ -844,7 +849,7 @@ def _broker_callback(broker, para=None):
         elif request.method == "POST":
             userid = request.form.get("userid")
             password = request.form.get("password")
-            totp_code = request.form.get("totp")
+            totp_code = resolve_totp(request.form.get("totp"))
 
             auth_token, error_message = auth_function(userid, password, totp_code)
             forward_url = "broker.html"
@@ -905,7 +910,7 @@ def _broker_callback(broker, para=None):
         elif request.method == "POST":
             userid = request.form.get("userid")
             password = request.form.get("password")
-            totp_code = request.form.get("totp")
+            totp_code = resolve_totp(request.form.get("totp"))
             date_of_birth = request.form.get("dob")
 
             # to store user_id (Motilal client code) in the DB - the market data
@@ -978,7 +983,7 @@ def _broker_callback(broker, para=None):
         elif request.method == "POST":
             # New TOTP authentication flow
             mobile_number = request.form.get("mobile") or request.form.get("mobilenumber")
-            totp = request.form.get("totp")
+            totp = resolve_totp(request.form.get("totp"))
             mpin = request.form.get("mpin")
 
             # Validate inputs

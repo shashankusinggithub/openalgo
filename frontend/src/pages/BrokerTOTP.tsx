@@ -1,5 +1,5 @@
 import { AlertTriangle, ArrowLeft, ExternalLink, Loader2, Shield } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { fetchCSRFToken } from '@/api/client'
 import { syncBrokerSession } from '@/components/auth/AuthSync'
@@ -327,6 +327,19 @@ const brokerFields: Record<string, BrokerConfig> = {
   },
 }
 
+const AUTO_TOTP_BROKERS = new Set([
+  'fivepaisa',
+  'angel',
+  'firstock',
+  'indmoney',
+  'kotak',
+  'motilal',
+  'mstock',
+  'sahi',
+  'shoonya',
+  'tradejini',
+])
+
 const brokerNames: Record<string, string> = {
   fivepaisa: '5Paisa',
   '5paisa': '5Paisa',
@@ -353,6 +366,22 @@ export default function BrokerTOTP() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [formData, setFormData] = useState<Record<string, string>>({})
+  const [autoTotp, setAutoTotp] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    fetch('/auth/session-status', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active) {
+          setAutoTotp(Boolean(data?.broker_totp_configured))
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Normalize broker name (handle 5paisa -> fivepaisa)
   const normalizedBroker = broker === '5paisa' ? 'fivepaisa' : broker
@@ -363,6 +392,15 @@ export default function BrokerTOTP() {
   const brokerName = broker
     ? brokerNames[broker] || brokerNames[normalizedBroker || ''] || broker
     : 'Broker'
+  const skipTotpField =
+    autoTotp && Boolean(normalizedBroker && AUTO_TOTP_BROKERS.has(normalizedBroker))
+  const visibleFields = skipTotpField
+    ? config.fields.filter(
+        (f) =>
+          f.name !== 'totp' &&
+          !(f.name === 'twofa' && config.hiddenFields?.twofatype === 'totp')
+      )
+    : config.fields
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -377,7 +415,7 @@ export default function BrokerTOTP() {
     }
 
     // Validate required fields (skip optional fields)
-    const requiredFields = config.fields.filter((f) => !f.optional).map((f) => f.name)
+    const requiredFields = visibleFields.filter((f) => !f.optional).map((f) => f.name)
     const missingFields = requiredFields.filter((f) => !formData[f]?.trim())
     if (missingFields.length > 0) {
       setError('Please fill in all required fields.')
@@ -486,7 +524,7 @@ export default function BrokerTOTP() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {config.fields.map((field) => (
+              {visibleFields.map((field) => (
                 <div key={field.name} className="space-y-2">
                   <Label htmlFor={field.name}>
                     {field.label}
@@ -524,6 +562,12 @@ export default function BrokerTOTP() {
                   {field.hint && <p className="text-xs text-muted-foreground">{field.hint}</p>}
                 </div>
               ))}
+
+              {skipTotpField && (
+                <p className="text-xs text-muted-foreground">
+                  TOTP is configured in .env and will be sent automatically.
+                </p>
+              )}
 
               {error && (
                 <Alert variant="destructive">

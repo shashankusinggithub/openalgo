@@ -1175,6 +1175,9 @@ def get_session_status():
             {"status": "success", "message": "Not authenticated", "authenticated": False, "logged_in": False}
         ), 200
 
+    from utils.totp import has_totp_secret
+    totp_configured = has_totp_secret()
+
     # Refresh this device's liveness heartbeat on every poll (throttled).
     if session.get("logged_in"):
         _touch_session_heartbeat()
@@ -1207,6 +1210,7 @@ def get_session_status():
                     "user": session.get("user"),
                     "broker": session.get("broker"),
                     "broker_session_expired": True,
+                    "broker_totp_configured": totp_configured,
                 }
             ), 200
 
@@ -1226,6 +1230,7 @@ def get_session_status():
                 "broker": session.get("broker"),
                 "api_key": api_key,
                 "active_sessions": active_count,
+                "broker_totp_configured": totp_configured,
             }
         )
 
@@ -1241,6 +1246,7 @@ def get_session_status():
             "user": session.get("user"),
             "broker": session.get("broker"),
             "active_sessions": active_count,
+            "broker_totp_configured": totp_configured,
         }
     )
 
